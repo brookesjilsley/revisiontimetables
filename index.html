@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Revision Timetable Generator</title>
+    <!-- 
+    How to use:
+    1. Open this file in any modern browser (Chrome, Firefox, Safari, Edge)
+    2. Follow the wizard to set up your profile, subjects, and availability
+    3. Generate your timetable and customize it with drag-drop or shuffle
+    4. Export as PDF (Print) or download as .ics calendar file
+    
+    How to deploy to GitHub Pages:
+    1. Create a new repository on GitHub
+    2. Upload this file as index.html to the repository
+    3. Go to Settings → Pages → Deploy from branch → Select main/root
+    4. Your site will be live at https://[username].github.io/[repository-name]
+    -->
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #5B7C99;
+            --secondary: #8CB4D3;
+            --accent: #F4A261;
+            --success: #90BE6D;
+            --warning: #F9C74F;
+            --danger: #F94144;
+            --bg-primary: #FEFEFE;
+            --bg-secondary: #F8F9FA;
+            --text-primary: #212529;
+            --text-secondary: #6C757D;
+            --border: #DEE2E6;
+            --shadow: rgba(0, 0, 0, 0.1);
+            --pastel-blue: #B8E0F5;
+            --pastel-green: #C8E6C9;
+            --pastel-pink: #FFCDD2;
+            --pastel-yellow: #FFF9C4;
+            --pastel-purple: #E1BEE7;
+            --pastel-orange: #FFE0B2;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1A1A2E;
+            --bg-secondary: #16213E;
+            --text-primary: #EAEAEA;
+            --text-secondary: #B0B0B0;
+            --border: #2C3E50;
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* Container and Layout */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 2rem 1rem;
+            margin-bottom: 2rem;
+            border-radius: 0 0 1rem 1rem;
+            box-shadow: 0 2px 10px var(--shadow);
+        }
+
+        header h1 {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            opacity: 0.95;
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
+        }
+
+        /* Theme Toggle */
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 2rem;
+            padding: 0.5rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        /* Wizard Navigation */
+        .wizard-nav {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            gap: 0.5rem;
+        }
+
+        .wizard-step {
+            flex: 1;
+            min-width: 100px;
+            padding: 0.75rem;
+            text-align: center;
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .wizard-step.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .wizard-step.completed {
+            background: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+
+        .wizard-step.completed::after {
+            content: '✓';
+            position: absolute;
+            top: 0.2rem;
+            right: 0.5rem;
+            font-size: 1.2rem;
+        }
+
+        /* Wizard Sections */
+        .wizard-section {
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .wizard-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid var(--border);
+            border-radius: 0.5rem;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(91, 124, 153, 0.1);
+        }
+
+        input[type="checkbox"], input[type="radio"] {
+            width: auto;
+            margin-right: 0.5rem;
+        }
+
+        .form-row {
+            display: grid;
+            gap: 1rem;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--secondary);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px var(--shadow);
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 2px solid var(--border);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: var(--text-primary);
+        }
+
+        .btn-sm {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            margin-top: 2rem;
+        }
+
+        /* Subject Management */
+        .subject-card {
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .subject-card:hover {
+            box-shadow: 0 2px 10px var(--shadow);
+        }
+
+        .subject-color {
+            width: 3rem;
+            height: 3rem;
+            border-radius: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .subject-info {
+            flex: 1;
+        }
+
+        .subject-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .subject-meta {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .subject-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        /* Free Periods Grid */
+        .frees-grid {
+            display: grid;
+            grid-template-columns: 60px repeat(5, 1fr);
+            gap: 0.25rem;
+            margin-top: 1rem;
+            max-width: 100%;
+            overflow-x: auto;
+        }
+
+        .frees-header {
+            padding: 0.5rem;
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            border-radius: 0.25rem;
+            font-weight: 500;
+        }
+
+        .frees-cell {
+            padding: 0.75rem;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-radius: 0.25rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .frees-cell:hover {
+            background: var(--pastel-blue);
+        }
+
+        .frees-cell.free {
+            background: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+
+        .frees-label {
+            padding: 0.75rem 0.5rem;
+            font-weight: 500;
+            text-align: center;
+            background: var(--bg-secondary);
+            border-radius: 0.25rem;
+        }
+
+        /* Timetable Grid */
+        .timetable-container {
+            overflow-x: auto;
+            margin: 2rem 0;
+            border: 2px solid var(--border);
+            border-radius: 0.5rem;
+            background: var(--bg-secondary);
+        }
+
+        .timetable-grid {
+            display: grid;
+            grid-template-columns: 80px repeat(7, minmax(120px, 1fr));
+            min-width: 800px;
+        }
+
+        .timetable-header {
+            padding: 1rem;
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            font-weight: 600;
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .timetable-time {
+            padding: 0.75rem;
+            background: var(--bg-secondary);
+            border-right: 2px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            font-weight: 500;
+            font-size: 0.875rem;
+            text-align: center;
+        }
+
+        .timetable-slot {
+            min-height: 60px;
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-primary);
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .timetable-slot:hover {
+            background: var(--bg-secondary);
+        }
+
+        .session-block {
+            padding: 0.5rem;
+            margin: 0.25rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+            min-height: 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .session-block:hover {
+            transform: scale(1.02);
+            box-shadow: 0 2px 5px var(--shadow);
+        }
+
+        .session-block.locked {
+            border: 2px solid var(--text-primary);
+        }
+
+        .session-lock {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            font-size: 0.75rem;
+        }
+
+        /* Statistics */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            border: 2px solid var(--border);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-primary);
+            padding: 2rem;
+            border-radius: 1rem;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin: 1rem 0;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border-radius: 0.5rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 0.25rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .wizard-nav {
+                flex-direction: column;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .timetable-grid {
+                font-size: 0.75rem;
+            }
+
+            .session-block {
+                font-size: 0.7rem;
+                padding: 0.25rem;
+            }
+        }
+
+        /* Print Styles */
+        @media print {
+            * {
+                background: white !important;
+                color: black !important;
+            }
+
+            body {
+                font-size: 10pt;
+            }
+
+            header, .wizard-nav, .btn-group, .theme-toggle, .modal {
+                display: none !important;
+            }
+
+            .container {
+                max-width: 100%;
+                padding: 0;
+            }
+
+            .timetable-container {
+                border: 1px solid black;
+                page-break-inside: avoid;
+            }
+
+            .timetable-grid {
+                min-width: 100%;
+            }
+
+            .session-block {
+                border: 1px solid black;
+            }
+
+            @page {
+                size: A4 landscape;
+                margin: 0.5cm;
+            }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid var(--border);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Utility Classes */
+        .hidden {
+            display: none !important;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mb-1 { margin-bottom: 0.5rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        .mb-3 { margin-bottom: 1.5rem; }
+        .mb-4 { margin-bottom: 2rem; }
+
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mt-3 { margin-top: 1.5rem; }
+        .mt-4 { margin-top: 2rem; }
+
+        .p-1 { padding: 0.5rem; }
+        .p-2 { padding: 1rem; }
+        .p-3 { padding: 1.5rem; }
+        .p-4 { padding: 2rem; }
+
+        /* Accessibility */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        *:focus {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        button:focus, .btn:focus {
+            outline-offset: 4px;
+        }
+
+        /* Color Palette for Subjects */
+        .color-picker {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .color-option {
+            width: 40px;
+            height: 40px;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .color-option:hover {
+            transform: scale(1.1);
+        }
+
+        .color-option.selected {
+            border-color: var(--text-primary);
+            box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px var(--text-primary);
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="app.toggleTheme()" aria-label="Toggle dark mode">
+        <span id="themeIcon">🌙</span>
+    </button>
+
+    <header>
+        <div class="container">
+            <h1>📚 Revision Timetable Generator</h1>
+            <p>Create your personalized GCSE or A-Level revision schedule</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Wizard Navigation -->
+        <nav class="wizard-nav" role="navigation" aria-label="Setup wizard">
+            <div class="wizard-step active" data-step="1">1. Profile</div>
+            <div class="wizard-step" data-step="2">2. Subjects</div>
+            <div class="wizard-step" data-step="3">3. Frees</div>
+            <div class="wizard-step" data-step="4">4. Availability</div>
+            <div class="wizard-step" data-step="5">5. Preferences</div>
+            <div class="wizard-step" data-step="6">6. Timetable</div>
+        </nav>
+
+        <!-- Section 1: Profile -->
+        <section class="wizard-section active" data-section="1">
+            <h2 class="mb-3">Study Profile</h2>
+            
+            <div class="form-group">
+                <label for="level">Education Level</label>
+                <select id="level" aria-required="true">
+                    <option value="GCSE">GCSE</option>
+                    <option value="A-Level">A-Level</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="dayStart">School Day Start</label>
+                    <input type="time" id="dayStart" value="08:30" aria-required="true">
+                </div>
+                <div class="form-group">
+                    <label for="dayEnd">School Day End</label>
+                    <input type="time" id="dayEnd" value="15:20" aria-required="true">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="periodLength">Period Length (minutes)</label>
+                    <input type="number" id="periodLength" value="50" min="20" max="120" aria-required="true">
+                </div>
+                <div class="form-group">
+                    <label for="periodsPerDay">Periods Per Day</label>
+                    <input type="number" id="periodsPerDay" value="6" min="1" max="10" aria-required="true">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="sessionLength">Preferred Session Length</label>
+                    <select id="sessionLength">
+                        <option value="25">25 minutes (Pomodoro)</option>
+                        <option value="40">40 minutes</option>
+                        <option value="50" selected>50 minutes</option>
+                        <option value="60">60 minutes</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="breakLength">Break After (minutes of study)</label>
+                    <input type="number" id="breakLength" value="60" min="30" max="120">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="maxWeekday">Max Sessions Per Weekday</label>
+                    <input type="number" id="maxWeekday" value="3" min="1" max="10">
+                </div>
+                <div class="form-group">
+                    <label for="maxWeekend">Max Sessions Per Weekend Day</label>
+                    <input type="number" id="maxWeekend" value="5" min="1" max="10">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Days Off</label>
+                <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+                    <label><input type="checkbox" id="offMon"> Monday</label>
+                    <label><input type="checkbox" id="offTue"> Tuesday</label>
+                    <label><input type="checkbox" id="offWed"> Wednesday</label>
+                    <label><input type="checkbox" id="offThu"> Thursday</label>
+                    <label><input type="checkbox" id="offFri"> Friday</label>
+                    <label><input type="checkbox" id="offSat"> Saturday</label>
+                    <label><input type="checkbox" id="offSun" checked> Sunday</label>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="examBuffer">Exam Buffer Mode</label>
+                <select id="examBuffer">
+                    <option value="off">No buffer</option>
+                    <option value="light" selected>Light day before exam</option>
+                    <option value="rest">Complete rest day before exam</option>
+                </select>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="app.loadDemoData()">Load Demo Data</button>
+                <button class="btn btn-primary" onclick="app.nextStep()">Next Step →</button>
+            </div>
+        </section>
+
+        <!-- Section 2: Subjects -->
+        <section class="wizard-section" data-section="2">
+            <h2 class="mb-3">Your Subjects</h2>
+            
+            <div id="subjectsList"></div>
+
+            <button class="btn btn-success mb-3" onclick="app.addSubject()">+ Add Subject</button>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="app.previousStep()">← Back</button>
+            function allocateSessions(schedule, slots, weights) {
+                const sessionLength = state.profile.sessionLengthMin;
+                const sessions = [];
+                
+                // Convert slots to individual sessions
+                slots.forEach(slot => {
+                    const startMin = dateUtils.timeToMinutes(slot.startTime);
+                    const endMin = dateUtils.timeToMinutes(slot.endTime);
+                    const slotDuration = endMin - startMin;
+                    
+                    // Calculate how many sessions fit in this slot
+                    const numSessions = Math.floor(slotDuration / sessionLength);
+                    
+                    for (let i = 0; i < numSessions; i++) {
+                        const sessionStart = startMin + (i * sessionLength);
+                        sessions.push({
+                            day: slot.day,
+                            type: slot.type,
+                            startTime: dateUtils.minutesToTime(sessionStart),
+                            endTime: dateUtils.minutesToTime(sessionStart + sessionLength),
+                            priority: slot.priority,
+                            subject: null,
+                            locked: false
+                        });
+                    }
+                });
+                
+                // Calculate total weight
+                const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
+                
+                // Calculate sessions per subject
+                const subjectSessions = {};
+                state.subjects.forEach(subject => {
+                    const proportion = weights[subject.name] / totalWeight;
+                    subjectSessions[subject.name] = Math.round(sessions.length * proportion);
+                });
+                
+                // Ensure each subject gets at least one session
+                state.subjects.forEach(subject => {
+                    if (subjectSessions[subject.name] === 0) {
+                        subjectSessions[subject.name] = 1;
+                    }
+                });
+                
+                // Create session pool
+                const sessionPool = [];
+                Object.entries(subjectSessions).forEach(([subject, count]) => {
+                    for (let i = 0; i < count; i++) {
+                        sessionPool.push(subject);
+                    }
+                });
+                
+                // Shuffle pool for variety
+                for (let i = sessionPool.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [sessionPool[i], sessionPool[j]] = [sessionPool[j], sessionPool[i]];
+                }
+                
+                // Allocate subjects to sessions
+                let poolIndex = 0;
+                let lastSubject = null;
+                let consecutiveCount = 0;
+                const daySessionCount = {};
+                
+                sessions.forEach(session => {
+                    if (!daySessionCount[session.day]) {
+                        daySessionCount[session.day] = 0;
+                    }
+                    
+                    // Check daily limits
+                    const isWeekend = ['Sat', 'Sun'].includes(session.day);
+                    const maxDaily = isWeekend ? state.profile.maxSessionsWeekend : state.profile.maxSessionsWeekday;
+                    
+                    if (daySessionCount[session.day] >= maxDaily) {
+                        return; // Skip this session
+                    }
+                    
+                    // Find suitable subject
+                    let subject = null;
+                    let attempts = 0;
+                    
+                    while (poolIndex < sessionPool.length && attempts < sessionPool.length) {
+                        const candidate = sessionPool[poolIndex];
+                        
+                        // Check consecutive limit
+                        if (candidate === lastSubject && consecutiveCount >= state.preferences.maxConsecutive) {
+                            // Try to find a different subject
+                            const tempIndex = poolIndex;
+                            poolIndex = (poolIndex + 1) % sessionPool.length;
+                            attempts++;
+                            continue;
+                        }
+                        
+                        subject = candidate;
+                        poolIndex++;
+                        break;
+                    }
+                    
+                    if (subject) {
+                        session.subject = subject;
+                        
+                        // Update consecutive tracking
+                        if (subject === lastSubject) {
+                            consecutiveCount++;
+                        } else {
+                            lastSubject = subject;
+                            consecutiveCount = 1;
+                        }
+                        
+                        daySessionCount[session.day]++;
+                        
+                        // Add to schedule
+                        if (!schedule[session.day]) schedule[session.day] = [];
+                        schedule[session.day].push(session);
+                    }
+                });
+                
+                // Ensure every subject appears at least once in the week
+                const scheduledSubjects = new Set();
+                Object.values(schedule).forEach(day => {
+                    day.forEach(session => {
+                        if (session.subject) scheduledSubjects.add(session.subject);
+                    });
+                });
+                
+                state.subjects.forEach(subject => {
+                    if (!scheduledSubjects.has(subject.name)) {
+                        // Find first available slot
+                        for (const day of Object.keys(schedule)) {
+                            if (schedule[day].length > 0 && schedule[day][0].subject) {
+                                // Replace least important session
+                                schedule[day][0].subject = subject.name;
+                                break;
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderTimetable(schedule) {
+                const grid = document.getElementById('timetableGrid');
+                if (!grid) return;
+                
+                // Find time range
+                let minTime = 24 * 60;
+                let maxTime = 0;
+                
+                Object.values(schedule).forEach(day => {
+                    day.forEach(session => {
+                        const startMin = dateUtils.timeToMinutes(session.startTime);
+                        const endMin = dateUtils.timeToMinutes(session.endTime);
+                        minTime = Math.min(minTime, startMin);
+                        maxTime = Math.max(maxTime, endMin);
+                    });
+                });
+                
+                // Round to nearest hour
+                minTime = Math.floor(minTime / 60) * 60;
+                maxTime = Math.ceil(maxTime / 60) * 60;
+                
+                // Create time slots (hourly)
+                const timeSlots = [];
+                for (let time = minTime; time < maxTime; time += 60) {
+                    timeSlots.push(dateUtils.minutesToTime(time));
+                }
+                
+                // Build grid HTML
+                let html = '';
+                
+                // Header row
+                html += '<div class="timetable-header">Time</div>';
+                ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(day => {
+                    html += `<div class="timetable-header">${day}</div>`;
+                });
+                
+                // Time rows
+                timeSlots.forEach((time, timeIndex) => {
+                    html += `<div class="timetable-time">${time}</div>`;
+                    
+                    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(day => {
+                        const sessions = schedule[day] || [];
+                        const slotStart = dateUtils.timeToMinutes(time);
+                        const slotEnd = slotStart + 60;
+                        
+                        // Find sessions in this time slot
+                        const slotSessions = sessions.filter(s => {
+                            const sessionStart = dateUtils.timeToMinutes(s.startTime);
+                            const sessionEnd = dateUtils.timeToMinutes(s.endTime);
+                            return sessionStart < slotEnd && sessionEnd > slotStart;
+                        });
+                        
+                        html += '<div class="timetable-slot">';
+                        
+                        slotSessions.forEach((session, index) => {
+                            const subject = state.subjects.find(s => s.name === session.subject);
+                            if (subject) {
+                                html += `
+                                    <div class="session-block" 
+                                         style="background: ${subject.color}; color: #333;"
+                                         data-day="${day}"
+                                         data-index="${sessions.indexOf(session)}"
+                                         onclick="app.editSession('${day}', ${sessions.indexOf(session)})">
+                                        ${session.locked ? '<span class="session-lock">🔒</span>' : ''}
+                                        <div>${subject.name}</div>
+                                        <div style="font-size: 0.75em;">${session.startTime} - ${session.endTime}</div>
+                                    </div>
+                                `;
+                            }
+                        });
+                        
+                        html += '</div>';
+                    });
+                });
+                
+                grid.innerHTML = html;
+                
+                // Render legend
+                renderLegend();
+            }
+
+            function renderLegend() {
+                const legend = document.getElementById('legend');
+                if (!legend) return;
+                
+                legend.innerHTML = state.subjects.map(subject => `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: ${subject.color}"></div>
+                        <span>${subject.name}</span>
+                    </div>
+                `).join('');
+            }
+
+            function updateStats(schedule) {
+                let totalSessions = 0;
+                let totalHours = 0;
+                const subjects = new Set();
+                
+                Object.values(schedule).forEach(day => {
+                    day.forEach(session => {
+                        if (session.subject) {
+                            totalSessions++;
+                            totalHours += state.profile.sessionLengthMin / 60;
+                            subjects.add(session.subject);
+                        }
+                    });
+                });
+                
+                document.getElementById('totalHours').textContent = totalHours.toFixed(1);
+                document.getElementById('sessionCount').textContent = totalSessions;
+                document.getElementById('subjectCount').textContent = subjects.size;
+            }
+
+            // Session Editing
+            function editSession(day, index) {
+                const session = state.timetable[day][index];
+                
+                // Create dropdown for subject selection
+                const subjects = state.subjects.map(s => s.name);
+                const currentSubject = session.subject;
+                
+                const newSubject = prompt(`Change subject for this session\nCurrent: ${currentSubject}\n\nEnter new subject name:`, currentSubject);
+                
+                if (newSubject && subjects.includes(newSubject)) {
+                    session.subject = newSubject;
+                    renderTimetable(state.timetable);
+                    updateStats(state.timetable);
+                    saveToStorage();
+                }
+            }
+
+            function shuffleDay() {
+                // Get today's day name
+                const today = new Date();
+                const dayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+                const dayName = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][dayIndex];
+                
+                shuffleDaySessions(dayName);
+            }
+
+            function shuffleDaySessions(day) {
+                if (!state.timetable || !state.timetable[day]) return;
+                
+                const sessions = state.timetable[day].filter(s => !s.locked);
+                const subjects = sessions.map(s => s.subject);
+                
+                // Shuffle subjects
+                for (let i = subjects.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [subjects[i], subjects[j]] = [subjects[j], subjects[i]];
+                }
+                
+                // Reassign subjects
+                let subjectIndex = 0;
+                state.timetable[day].forEach(session => {
+                    if (!session.locked && subjectIndex < subjects.length) {
+                        session.subject = subjects[subjectIndex++];
+                    }
+                });
+                
+                renderTimetable(state.timetable);
+                saveToStorage();
+            }
+
+            function shuffleWeek() {
+                ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(day => {
+                    shuffleDaySessions(day);
+                });
+            }
+
+            // Export Functions
+            function exportPDF() {
+                window.print();
+            }
+
+            function exportICS() {
+                const dates = dateUtils.getWeekDates();
+                let icsContent = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Revision Timetable Generator//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Revision Timetable
+X-WR-TIMEZONE:Europe/London
+`;
+
+                Object.entries(state.timetable).forEach(([day, sessions]) => {
+                    const dayIndex = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(day);
+                    const date = dates[dayIndex];
+                    
+                    sessions.forEach(session => {
+                        const subject = state.subjects.find(s => s.name === session.subject);
+                        if (!subject) return;
+                        
+                        const startTime = session.startTime.replace(':', '') + '00';
+                        const endTime = session.endTime.replace(':', '') + '00';
+                        const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '');
+                        
+                        icsContent += `BEGIN:VEVENT
+UID:${dateStr}-${startTime}-${Math.random().toString(36).substr(2, 9)}@revisiontimetable
+DTSTART:${dateStr}T${startTime}
+DTEND:${dateStr}T${endTime}
+SUMMARY:${subject.name} Revision
+DESCRIPTION:Revision session for ${subject.name}
+CATEGORIES:REVISION,${subject.name.toUpperCase()}
+END:VEVENT
+`;
+                    });
+                });
+                
+                icsContent += 'END:VCALENDAR';
+                
+                // Download file
+                const blob = new Blob([icsContent], { type: 'text/calendar' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'revision-timetable.ics';
+                link.click();
+                URL.revokeObjectURL(url);
+            }
+
+            // Storage Functions
+            function saveToStorage() {
+                try {
+                    localStorage.setItem('revisionTimetable', JSON.stringify(state));
+                } catch (e) {
+                    console.error('Failed to save to localStorage:', e);
+                }
+            }
+
+            function loadFromStorage() {
+                try {
+                    const saved = localStorage.getItem('revisionTimetable');
+                    if (saved) {
+                        state = JSON.parse(saved);
+                    }
+                } catch (e) {
+                    console.error('Failed to load from localStorage:', e);
+                }
+            }
+
+            function resetAll() {
+                if (confirm('This will delete all your data. Are you sure?')) {
+                    localStorage.removeItem('revisionTimetable');
+                    location.reload();
+                }
+            }
+
+            // Demo Data
+            function loadDemoData() {
+                state.subjects = [
+                    { name: 'Mathematics', color: '#B8E0F5', confidence: 2, examDate: '2025-05-15', weeklyTargetHours: 5 },
+                    { name: 'Biology', color: '#C8E6C9', confidence: 3, examDate: '2025-05-20', weeklyTargetHours: 4 },
+                    { name: 'Chemistry', color: '#FFCDD2', confidence: 1, examDate: '2025-05-18', weeklyTargetHours: 6 },
+                    { name: 'Physics', color: '#FFF9C4', confidence: 4, examDate: '2025-05-22', weeklyTargetHours: 3 }
+                ];
+                
+                state.frees = {
+                    Mon: ['P2', 'P5'],
+                    Tue: ['P3'],
+                    Wed: [],
+                    Thu: ['P1', 'P4'],
+                    Fri: ['P2']
+                };
+                
+                state.availability.weekend = [
+                    { day: 'Saturday', from: '10:00', to: '13:00' },
+                    { day: 'Saturday', from: '14:00', to: '16:00' }
+                ];
+                
+                renderSubjects();
+                renderFrees();
+                renderWeekendSlots();
+                saveToStorage();
+                
+                alert('Demo data loaded! You can now generate a timetable or customize the settings.');
+            }
+
+            // Theme Toggle
+            function toggleTheme() {
+                const currentTheme = document.documentElement.getAttribute('data-theme');
+                const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-theme', newTheme);
+                document.getElementById('themeIcon').textContent = newTheme === 'dark' ? '☀️' : '🌙';
+                localStorage.setItem('theme', newTheme);
+            }
+
+            // Public API
+            return {
+                init,
+                nextStep,
+                previousStep,
+                goToStep,
+                addSubject,
+                editSubject,
+                deleteSubject,
+                moveSubject,
+                saveSubject,
+                closeModal,
+                toggleFree,
+                addWeekendSlot,
+                removeWeekendSlot,
+                updateWeekendSlot,
+                generateTimetable,
+                editSession,
+                shuffleDay,
+                shuffleWeek,
+                exportPDF,
+                exportICS,
+                loadDemoData,
+                resetAll,
+                toggleTheme
+            };
+        })();
+
+        // Initialize app when DOM is ready
+        document.addEventListener('DOMContentLoaded', app.init);
+    </script>
+</body>
+</html>
+<!-- 
+MIT License
+
+Copyright (c) 2024 Revision Timetable Generator
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+--></button>
+                <button class="btn btn-primary" onclick="app.nextStep()">Next Step →</button>
+            </div>
+        </section>
+
+        <!-- Section 3: Free Periods (A-Level Only) -->
+        <section class="wizard-section" data-section="3">
+            <h2 class="mb-3">Free Periods</h2>
+            <p class="text-secondary mb-3">Click on periods when you have free study time during school hours.</p>
+            
+            <div id="freesContainer"></div>
+
+            <div class="form-group mt-3">
+                <label>
+                    <input type="checkbox" id="onCampusOnly">
+                    Use only on-campus frees (no travel time needed)
+                </label>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="app.previousStep()">← Back</button>
+                <button class="btn btn-primary" onclick="app.nextStep()">Next Step →</button>
+            </div>
+        </section>
+
+        <!-- Section 4: Availability -->
+        <section class="wizard-section" data-section="4">
+            <h2 class="mb-3">Study Availability</h2>
+            
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="beforeSchoolEnabled">
+                    Before School
+                </label>
+                <div class="form-row mt-2" id="beforeSchoolTimes" style="display: none;">
+                    <div class="form-group">
+                        <label for="beforeSchoolFrom">From</label>
+                        <input type="time" id="beforeSchoolFrom" value="07:00">
+                    </div>
+                    <div class="form-group">
+                        <label for="beforeSchoolTo">To</label>
+                        <input type="time" id="beforeSchoolTo" value="08:20">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="afterSchoolEnabled" checked>
+                    After School
+                </label>
+                <div class="form-row mt-2" id="afterSchoolTimes">
+                    <div class="form-group">
+                        <label for="afterSchoolFrom">From</label>
+                        <input type="time" id="afterSchoolFrom" value="16:00">
+                    </div>
+                    <div class="form-group">
+                        <label for="afterSchoolTo">To</label>
+                        <input type="time" id="afterSchoolTo" value="18:00">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="eveningEnabled" checked>
+                    Evening
+                </label>
+                <div class="form-row mt-2" id="eveningTimes">
+                    <div class="form-group">
+                        <label for="eveningFrom">From</label>
+                        <input type="time" id="eveningFrom" value="19:00">
+                    </div>
+                    <div class="form-group">
+                        <label for="eveningTo">To</label>
+                        <input type="time" id="eveningTo" value="21:00">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <h3>Weekend Availability</h3>
+                <div id="weekendSlots"></div>
+                <button class="btn btn-secondary btn-sm mt-2" onclick="app.addWeekendSlot()">+ Add Weekend Slot</button>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="app.previousStep()">← Back</button>
+                <button class="btn btn-primary" onclick="app.nextStep()">Next Step →</button>
+            </div>
+        </section>
+
+        <!-- Section 5: Preferences -->
+        <section class="wizard-section" data-section="5">
+            <h2 class="mb-3">Study Preferences</h2>
+            
+            <div class="form-group">
+                <label for="balanceMode">Balance Mode</label>
+                <select id="balanceMode">
+                    <option value="even">Even spread across subjects</option>
+                    <option value="exam">Prioritize subjects with upcoming exams</option>
+                    <option value="weak" selected>Focus on weaker subjects</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="maxConsecutive">Maximum Consecutive Sessions (same subject)</label>
+                <input type="number" id="maxConsecutive" value="2" min="1" max="5">
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="app.previousStep()">← Back
